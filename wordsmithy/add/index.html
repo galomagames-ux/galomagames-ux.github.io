@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Add me on WordSmithy</title>
+<meta name="apple-itunes-app" content="app-id=6825629179">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+<img src="../icon.png" alt="WordSmithy - Word Hunt app icon" class="app-icon">
+<h1>Word<span>Smithy</span></h1>
+<p class="tagline">A friend wants to play with you</p>
+<a href="https://apps.apple.com/app/id6825629179" class="btn" id="open" hidden>Open in WordSmithy</a>
+</header>
+<main>
+<div class="card" id="invite" hidden>
+<p class="eyebrow">Friend code</p>
+<h2 id="code" style="letter-spacing:6px"></h2>
+</div>
+<p class="lead" id="missing">This link has no friend code. Ask your friend to share it again.</p>
+<section>
+<h3>Add your friend</h3>
+<ol>
+<li>Get WordSmithy: <a href="https://apps.apple.com/app/id6825629179">iPhone, on the App Store</a>. On Android, use the latest version of WordSmithy.</li>
+<li>On iPhone, sign in under Me &rsaquo; Account (players 13 and older).</li>
+<li>Open Friends, tap <b>Add a friend</b> and type the code.</li>
+</ol>
+</section>
+</main>
+<footer><a href="../privacy.html">Privacy policy</a> &middot; <a href="../support.html">Support</a></footer>
+<script>
+// Show the code only if it has the shape of one (same letters as the app's codes).
+(function () {
+  var raw = new URLSearchParams(window.location.search).get("code") || "";
+  var code = raw.toUpperCase().replace(/[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]/g, "");
+  if (code.length !== 6) return;
+  document.getElementById("code").textContent = code;
+  document.getElementById("invite").hidden = false;
+  document.getElementById("missing").hidden = true;
+  var open = document.getElementById("open");
+  open.href = "wordsmithy://add?code=" + code;
+  open.hidden = false;
+})();
+</script>
+</body>
+</html>

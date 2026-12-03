@@ -6,7 +6,8 @@
         "components": [
           { "/": "/wordsmithy/daily/*" },
           { "/": "/wordsmithy/rematch/*" },
-          { "/": "/wordsmithy/bracket/*" }
+          { "/": "/wordsmithy/bracket/*" },
+          { "/": "/wordsmithy/add/*" }
         ]
       }
     ]
