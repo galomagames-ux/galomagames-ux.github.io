@@ -9,6 +9,12 @@
           { "/": "/wordsmithy/bracket/*" },
           { "/": "/wordsmithy/add/*" }
         ]
+      },
+      {
+        "appIDs": ["D9S5X8A964.com.galoma.inkyscrossing"],
+        "components": [
+          { "/": "/inkyscrossing/play/*" }
+        ]
       }
     ]
   }
