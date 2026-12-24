@@ -203,6 +203,23 @@
       .contact-card { flex-direction: column; align-items: flex-start; gap: 14px; }
       nav a { padding: 12px 14px; font-size: 0.85rem; }
     }
+    .app-store-btn {
+      display: inline-block;
+      margin-top: 24px;
+      background: var(--near-black);
+      color: var(--white);
+      text-decoration: none;
+      padding: 14px 28px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      transition: opacity 0.15s;
+    }
+
+    .app-store-btn:hover { opacity: 0.85; }
+
+    .app-store-btn .btn-small { display: block; font-size: 0.7rem; font-weight: 400; opacity: 0.75; margin-bottom: 2px; }
   </style>
 </head>
 <body>
@@ -211,6 +228,10 @@
     <img src="icon.png" alt="Sudo Words app icon" class="app-icon" />
     <h1>Sudo Words</h1>
     <p class="tagline">The word puzzle that makes you think differently.</p>
+    <a href="https://apps.apple.com/app/id6823728124" class="app-store-btn" aria-label="Download Sudo Words on the App Store">
+      <span class="btn-small">Download on the</span>
+      App Store
+    </a>
   </header>
 
   <nav>
