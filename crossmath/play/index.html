@@ -74,6 +74,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.pop,.shake{animation:none}body{transition:none}}
 .side{background:var(--paper);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:0 8px 0 var(--drop)}
 .pips{display:flex;gap:6px;flex-wrap:wrap}
+.pips[hidden]{display:none}
 .pips i{width:14px;height:14px;border-radius:50%;background:var(--cell);border:2px solid var(--line)}
 .pips i.d{background:var(--w);border-color:var(--wd)}
 .pips i.c{border:3px solid var(--ink);background:var(--paper)}
@@ -117,9 +118,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .locked{margin:0;color:var(--soft);font-size:14px}
 .lv.big{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(min-width:520px){.lv.big{grid-template-columns:repeat(10,minmax(0,1fr))}.lv.big button{min-height:48px;font-size:17px}}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:14px 0 10px;border-radius:14px;background:var(--cell)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:14px 0 10px;border-radius:14px;background:var(--cell)}
 .tabs button{min-height:44px;border:0;border-radius:11px;background:transparent;font-weight:800}
 .tabs button.on{background:var(--paper);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.fp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(min-width:520px){.fp{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fp button{display:grid;gap:8px;justify-items:start;text-align:left;padding:12px;border-radius:16px;border:2px solid var(--line);background:var(--cell);font:600 18px/1.1 Fredoka,sans-serif}
+.fp button:hover{border-color:var(--c2)}
+.fp .badge{--w:var(--c2);width:38px;height:38px;font-size:20px;border-radius:12px}
 .bar2{display:block;width:100%;height:10px;border-radius:5px;background:var(--cell);overflow:hidden}
 .bar2 b{display:block;height:100%;background:var(--w)}
 .pips .help{width:100%;font-size:14px;font-weight:700}
@@ -338,12 +344,21 @@ function generate(c){
     return{rows:r2-r1+1,cols:k2-k1+1,cells,eqs,hidden:[...hidden],decoys}}
   throw new Error('Could not build puzzle')}
 
+/* Free play: endless random boards at a chosen Challenge level. The seed alone decides the board, exactly as in the app.
+   Random seeds start well above the book seeds. If a seed can't make a board, the next one is used. */
+const FREE=WORLDS.map((_,w)=>w).filter(w=>WORLDS[w].sec==='challenge'),FREE_NEEDS=FREE.filter(w=>WORLDS[w].id!=='c0');
+const freeSeed=()=>10000000+Math.floor(Math.random()*2000000000);
+const freeCfg=(w,seed)=>({...cfg(w,seed%WORLDS[w].n),seed});
+function freePuzzle(w,seed){for(let n=0;n<50;n++)try{return generate({...freeCfg(w,seed),seed:seed+n})}catch(e){}
+  return generate(cfg(w,seed%WORLDS[w].n))}
+
 /* ---------- progress ---------- */
 const KEY='crossmath-v1';let prog={};
 try{prog=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){prog={}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}};
 const starsOf=(w,i)=>prog[WORLDS[w].id+'-'+i]||0;
 const cleared=w=>{let n=0;for(let j=0;j<WORLDS[w].n;j++)if(starsOf(w,j))n++;return n};
+const freeTotal=FREE_NEEDS.reduce((a,w)=>a+WORLDS[w].n,0),freeCleared=()=>FREE_NEEDS.reduce((a,w)=>a+cleared(w),0),freeOpen=()=>freeCleared()===freeTotal;
 const bookOpen=w=>!!WORLDS[w]&&(!WORLDS[w].req||cleared(WORLDS[w].req[0])>=WORLDS[w].req[1]);
 const unlocked=(w,i)=>!!WORLDS[w]&&i>=0&&i<WORLDS[w].n&&(starsOf(w,i)>0||(i===0?bookOpen(w):starsOf(w,i-1)>0));
 const openIn=w=>{for(let i=0;i<WORLDS[w].n;i++)if(unlocked(w,i)&&!starsOf(w,i))return i;return null};
@@ -352,11 +367,12 @@ function firstOpen(){if(WORLDS[lastBook]&&openIn(lastBook)!=null)return[lastBook
 let mapSec=null;
 
 /* ---------- game state ---------- */
-let W=0,L=0,P=null,tiles=[],placed=new Map(),locked=new Set(),sel=null,hist=[],mistakes=0,hints=0,done=false,fx={pop:null,shake:new Set()},buf='',bufT=0;
+let W=0,L=0,free=null /* seed of a free-play board, else null */,winGo=null,P=null,tiles=[],placed=new Map(),locked=new Set(),sel=null,hist=[],mistakes=0,hints=0,done=false,fx={pop:null,shake:new Set()},buf='',bufT=0;
 const board=$('#board');
 
-function load(w,i){
-  W=w;L=i;P=generate(cfg(w,i));lastBook=w;try{localStorage.setItem('crossmath-last-book',w)}catch(e){}
+function load(w,i,seed=null){
+  W=w;L=i;free=seed;P=seed!=null?freePuzzle(w,seed):generate(cfg(w,i));
+  if(seed==null){lastBook=w;try{localStorage.setItem('crossmath-last-book',w)}catch(e){}}
   P.by=new Map(P.cells.map(x=>[x.key,x]));P.at=new Map(P.cells.map(x=>[x.r*100+x.k,x]));P.hid=new Set(P.hidden);
   P.order=P.cells.filter(x=>P.hid.has(x.key)).sort((a,b)=>a.r-b.r||a.k-b.k).map(x=>x.key);
   tiles=P.hidden.map(k=>P.by.get(k).v).concat(P.decoys||[]).map(v=>({v,at:null})).sort((a,b)=>a.v-b.v);
@@ -406,10 +422,11 @@ function reset(){
 function afterMove(){
   render();
   if(P.order.every(k=>placed.has(k))&&P.eqs.every(e=>status(e)==='ok')){
-    done=true;const before=WORLDS.map((_,b)=>bookOpen(b));
-    const s=mistakes+hints===0?3:mistakes+hints<=2?2:1;prog[WORLDS[W].id+'-'+L]=Math.max(starsOf(W,L),s);save();
+    done=true;const before=WORLDS.map((_,b)=>bookOpen(b)),freeBefore=freeOpen();
+    const s=mistakes+hints===0?3:mistakes+hints<=2?2:1;
+    if(free==null){prog[WORLDS[W].id+'-'+L]=Math.max(starsOf(W,L),s);save()} /* free play is endless, so its stars don't join the total */
     const ob=WORLDS.findIndex((_,b)=>!before[b]&&bookOpen(b)),opened=ob<0?null:WORLDS[ob].name;
-    sel=null;render();setTimeout(()=>showWin(s,opened),450)}}
+    sel=null;render();const was=P,openedFree=!freeBefore&&freeOpen();setTimeout(()=>{if(P===was)showWin(s,opened,openedFree)},450)}}
 
 /* ---------- rendering ---------- */
 function render(){
@@ -429,9 +446,10 @@ function render(){
   const sb=board.querySelector('.sel');if(sb)sb.scrollIntoView({block:'nearest',inline:'nearest'});
   $('#tray').innerHTML=tiles.map((t,i)=>`<button class="tile${t.at!=null?' used':''}${t.v>=100?' d3':''}" data-t="${i}" ${t.at!=null?'disabled aria-hidden="true"':''}>${t.v}</button>`).join('');
   const Wd=WORLDS[W];
-  $('#title').innerHTML=`${Wd.name}<small>${Wd.sec==='learn'?'Learn':'Challenge'} · Puzzle ${L+1} of ${Wd.n}</small>`;
+  $('#title').innerHTML=free!=null?`Free play<small>${Wd.name} · Random board</small>`:`${Wd.name}<small>${Wd.sec==='learn'?'Learn':'Challenge'} · Puzzle ${L+1} of ${Wd.n}</small>`;
   $('#mapBtn').textContent=Wd.sym;
   $('#introHelp').textContent='Every sum must work across and down. Tap an empty square, then a number tile. Tap a placed tile to take it back.'+(Wd.kinds?' Work out brackets first'+(Wd.kinds.some(k=>k[0][0]==='S')?', and ² means times itself':'')+'. A few tiles are spares that fit nowhere.':'');
+  $('#pips').hidden=free!=null;
   $('#pips').innerHTML=Wd.n<=12?Array.from({length:Wd.n},(_,i)=>`<i class="${starsOf(W,i)?'d':''}${i===L?' c':''}" title="Puzzle ${i+1}"></i>`).join(''):`<span class="help">${cleared(W)} of ${Wd.n} solved</span><b class="bar2"><b style="width:${Math.max(3,cleared(W)/Wd.n*100)}%"></b></b>`;
   $('#total').textContent=Object.values(prog).reduce((a,b)=>a+b,0);
   const left=P.order.filter(k=>!placed.has(k)).length;
@@ -448,24 +466,30 @@ function deco(){
   const R=rngOf(W*31+5),syms=WORLDS[W].ops.concat('=');let h='';
   for(let j=0;j<16;j++)h+=`<span style="left:${(R()*100).toFixed(1)}%;top:${(R()*100).toFixed(1)}%;font-size:${Math.round(60+R()*150)}px;transform:translate(-50%,-50%) rotate(${Math.round(R()*50-25)}deg)">${syms[j%syms.length]}</span>`;
   $('#deco').innerHTML=h}
-function showWin(s,opened){
-  $('#winTitle').textContent=`Puzzle ${L+1} solved!`;
+function showWin(s,opened,openedFree){
+  const fr=free!=null;
+  $('#winTitle').textContent=fr?'Puzzle solved!':`Puzzle ${L+1} solved!`;
   $('#winStars').innerHTML=[1,2,3].map(n=>`<svg viewBox="0 0 24 24" class="${n<=s?'on':''}">${STAR}</svg>`).join('');
   const nx=nextLevel();
-  let msg=mistakes+hints===0?'Perfect: no mistakes and no hints.':`${mistakes} mistake${mistakes===1?'':'s'}, ${hints} hint${hints===1?'':'s'}. Solve it clean for 3 stars.`;
+  let msg=mistakes+hints===0?'Perfect: no mistakes and no hints.':`${mistakes} mistake${mistakes===1?'':'s'}, ${hints} hint${hints===1?'':'s'}.${fr?'':' Solve it clean for 3 stars.'}`;
   if(opened)msg+=` ${opened} is now open!`;
-  if(!nx)msg+=' You have reached the end of this section.';
-  $('#winMsg').textContent=msg;$('#nextBtn').hidden=!nx;
-  $('#winSheet').hidden=false;(nx?$('#nextBtn'):$('#againBtn')).focus()}
-function nextLevel(){if(L+1<WORLDS[W].n)return[W,L+1];const n=W+1;if(WORLDS[n]&&WORLDS[n].sec===WORLDS[W].sec&&unlocked(n,0))return[n,openIn(n)??0];return null}
+  if(!nx&&!fr)msg+=' You have reached the end of this section.';
+  if(openedFree)msg="You've solved every puzzle from Easy to Genius! Free play is now open: pick a level and get a new random board, as many as you like.";
+  /* The main button: free play once it opens, another board in free play, else the next puzzle. */
+  winGo=openedFree?()=>{mapSec='free';showMap()}:fr?()=>load(W,0,freeSeed()):nx?()=>load(...nx):null;
+  $('#nextBtn').textContent=openedFree?'Try free play':fr?'New board':'Next puzzle';
+  $('#levelsBtn').textContent=fr?'Change level':'All levels';
+  $('#winMsg').textContent=msg;$('#nextBtn').hidden=!winGo;
+  $('#winSheet').hidden=false;(winGo?$('#nextBtn'):$('#againBtn')).focus()}
+function nextLevel(){if(free!=null)return null;if(L+1<WORLDS[W].n)return[W,L+1];const n=W+1;if(WORLDS[n]&&WORLDS[n].sec===WORLDS[W].sec&&unlocked(n,0))return[n,openIn(n)??0];return null}
 function showMap(){
-  const sec=mapSec||WORLDS[W].sec;
-  $('#tabs').innerHTML=[['learn','Learn'],['challenge','Challenge']].map(([k,t])=>`<button data-sec="${k}" class="${k===sec?'on':''}" aria-pressed="${k===sec}">${t}</button>`).join('');
-  $('#secHelp').textContent=sec==='learn'?'One operation at a time, 12 puzzles a book. Clear 8 to open the next book.':'50 puzzles a book, mixing operations. Very hard adds brackets and Genius adds squares, both with spare tiles that fit nowhere. Very easy and Easy are open; clear 10 in a book to open the next level.';
-  $('#worlds').innerHTML=WORLDS.map((wd,w)=>{if(wd.sec!==sec)return'';
+  const sec=mapSec||(free!=null?'free':WORLDS[W].sec),open=freeOpen();
+  $('#tabs').innerHTML=[['learn','Learn'],['challenge','Challenge'],['free','Free play']].map(([k,t])=>`<button data-sec="${k}" class="${k===sec?'on':''}" aria-pressed="${k===sec}">${t}</button>`).join('');
+  $('#secHelp').textContent=sec==='free'?(open?'Pick a level for a new random board, as many as you like.':`Solve every puzzle from Easy to Genius to open free play: a new random board at any level, as many as you like. ${freeCleared()} of ${freeTotal} solved so far.`):sec==='learn'?'One operation at a time, 12 puzzles a book. Clear 8 to open the next book.':'50 puzzles a book, mixing operations. Very hard adds brackets and Genius adds squares, both with spare tiles that fit nowhere. Very easy and Easy are open; clear 10 in a book to open the next level.';
+  $('#worlds').innerHTML=sec==='free'?(open?`<div class="fp">${FREE.map(w=>`<button data-f="${w}" style="--c2:${WORLDS[w].col}"><span class="badge" aria-hidden="true">${WORLDS[w].sym}</span>${WORLDS[w].name}</button>`).join('')}</div>`:''):WORLDS.map((wd,w)=>{if(wd.sec!==sec)return'';
     const open=bookOpen(w),stars=Array.from({length:wd.n},(_,i)=>starsOf(w,i)).reduce((a,b)=>a+b,0);
     const lv=Array.from({length:wd.n},(_,i)=>{const s=starsOf(w,i);
-      return`<button data-w="${w}" data-i="${i}" class="${s?'done':''}${w===W&&i===L?' cur':''}" ${unlocked(w,i)?'':'disabled'} aria-label="${wd.name} puzzle ${i+1}${s?', '+s+' stars':''}">${i+1}<small>${'★'.repeat(s)}</small></button>`}).join('');
+      return`<button data-w="${w}" data-i="${i}" class="${s?'done':''}${free==null&&w===W&&i===L?' cur':''}" ${unlocked(w,i)?'':'disabled'} aria-label="${wd.name} puzzle ${i+1}${s?', '+s+' stars':''}">${i+1}<small>${'★'.repeat(s)}</small></button>`}).join('');
     return`<section class="world" style="--c2:${wd.col}"><div class="wh"><div class="badge" style="background:${wd.col}">${wd.sym}</div><b>${wd.name}</b><span>${cleared(w)} of ${wd.n} · ${stars} of ${wd.n*3} ★</span></div>${open?`<div class="lv${wd.n>12?' big':''}">${lv}</div>`:`<p class="locked">Clear ${wd.req[1]} puzzles in ${WORLDS[wd.req[0]].name} to open this book.</p>`}</section>`}).join('');
   $('#mapSheet').hidden=false;$('#mapClose').focus()}
 
@@ -474,9 +498,9 @@ board.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)tap
 $('#tray').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)place(+b.dataset.t)});
 $('#hintBtn').onclick=hint;$('#undoBtn').onclick=undo;$('#resetBtn').onclick=reset;
 $('#mapBtn').onclick=()=>{mapSec=null;showMap()};$('#mapClose').onclick=()=>{$('#mapSheet').hidden=true};
-$('#mapSheet').addEventListener('click',e=>{if(e.target.id==='mapSheet')$('#mapSheet').hidden=true;const t=e.target.closest('[data-sec]');if(t){mapSec=t.dataset.sec;showMap();return}const b=e.target.closest('[data-w]');if(b){$('#mapSheet').hidden=true;load(+b.dataset.w,+b.dataset.i)}});
-$('#nextBtn').onclick=()=>{const nx=nextLevel();$('#winSheet').hidden=true;if(nx)load(...nx)};
-$('#againBtn').onclick=()=>{$('#winSheet').hidden=true;load(W,L)};
+$('#mapSheet').addEventListener('click',e=>{if(e.target.id==='mapSheet')$('#mapSheet').hidden=true;const t=e.target.closest('[data-sec]');if(t){mapSec=t.dataset.sec;showMap();return}const f=e.target.closest('[data-f]');if(f){$('#mapSheet').hidden=true;load(+f.dataset.f,0,freeSeed());return}const b=e.target.closest('[data-w]');if(b){$('#mapSheet').hidden=true;load(+b.dataset.w,+b.dataset.i)}});
+$('#nextBtn').onclick=()=>{$('#winSheet').hidden=true;if(winGo)winGo()};
+$('#againBtn').onclick=()=>{$('#winSheet').hidden=true;load(W,L,free)};
 $('#levelsBtn').onclick=()=>{$('#winSheet').hidden=true;showMap()};
 addEventListener('resize',fit);
 function typeDigit(d){
@@ -497,7 +521,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();sel=o[(i-1+o.length)%o.length];render()}
   if(e.key==='h')hint()});
 
-window.CrossMath={generate,cfg,WORLDS,solvable,countSol,evalEq};
+window.CrossMath={generate,cfg,freePuzzle,freeCfg,WORLDS,solvable,countSol,evalEq};
 const start=d=>{const[w,i]=d&&d.w!=null&&unlocked(d.w,d.i)?[d.w,d.i]:firstOpen();load(w,i)};
 window.claude?.hot?.snapshot?.(()=>({w:W,i:L}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
