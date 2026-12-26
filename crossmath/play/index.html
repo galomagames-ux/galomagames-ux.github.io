@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrossMath Puzzle</title>
+<meta name="description" content="Play CrossMath in your browser: crossword puzzles made of sums.">
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<meta property="og:title" content="Play CrossMath">
+<meta property="og:description" content="Crossword puzzles made of sums. Free to play in your browser.">
+<meta property="og:url" content="https://galomagames-ux.github.io/crossmath/play/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a bright puzzle game for learners, playful but tidy
+   IDEA a puzzle-book page of chunky wooden number tiles; each operation is its own coloured book
+   PICTURE the crossword board itself, large on a paper card, honey tiles waiting in a tray
+   COLOUR world colour as the full-bleed field (orange +, blue −, teal ±, red ×, purple ÷, magenta all), cream paper, honey tiles
+   TYPE Fredoka for numbers and titles + Nunito for text
+   LAYOUT laptop: bar on top, board left, tray and controls in a right column; phone: bar, board, tray, buttons */
+:root{color-scheme:light dark;--w:#ff9f1c;
+--bg:light-dark(var(--w),color-mix(in oklab,var(--w) 30%,#0c0b10));
+--paper:light-dark(#fffaf0,#1e1c25);
+--ink:light-dark(#22202b,#f4f1ea);
+--soft:light-dark(#6a6575,#aaa5b6);
+--cell:light-dark(#f2eadb,#2c2935);
+--line:light-dark(#d9cfbd,#45414f);
+--tile:#ffd166;--tileEdge:#c98f12;--tileInk:#3a2a05;
+--wk:light-dark(color-mix(in oklab,var(--w) 72%,#000),color-mix(in oklab,var(--w) 65%,#fff));
+--wd:color-mix(in oklab,var(--w) 70%,#000);
+--drop:light-dark(color-mix(in oklab,var(--w) 55%,#000),#000);
+--bad:#e5383b}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;transition:background .4s}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.deco{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.deco span{position:absolute;font:700 1em/1 Fredoka,sans-serif;color:light-dark(#fff,var(--w));opacity:light-dark(.2,.09)}
+.app{position:relative;z-index:1;min-height:100%;display:grid;grid-template-rows:auto 1fr;gap:16px;padding:14px max(16px,4vw) 24px;max-width:1180px;margin:0 auto}
+.bar{display:flex;align-items:center;gap:12px;background:var(--paper);border-radius:18px;padding:8px 10px 8px 8px;box-shadow:0 5px 0 var(--drop)}
+.bar h1{margin:0;font:600 clamp(20px,3.4vw,28px)/1.05 Fredoka,sans-serif;letter-spacing:-.01em;flex:1}
+.bar h1 small{display:block;font:700 14px/1.3 Nunito,sans-serif;color:var(--soft);letter-spacing:0}
+.badge{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--w);color:#fff;font:700 26px/1 Fredoka,sans-serif;border:0;box-shadow:inset 0 -4px 0 var(--wd)}
+.total{flex:none;display:flex;align-items:center;gap:4px;font:600 18px Fredoka,sans-serif;padding-right:6px;white-space:nowrap}
+.total svg{width:20px;height:20px;fill:var(--tile);stroke:var(--tileEdge);stroke-width:1.5}
+.main{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-content:start}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) 340px;align-items:stretch}}
+.wrap{background:var(--paper);border-radius:26px;padding:clamp(14px,3vw,30px);display:flex;overflow:auto;overscroll-behavior:contain;box-shadow:0 8px 0 var(--drop)}
+.wrap>.board{margin:auto}
+.board{display:grid;grid-template-columns:repeat(var(--cols),var(--c));grid-auto-rows:var(--c);gap:calc(var(--c)*.1)}
+.k{display:grid;place-items:center;border-radius:calc(var(--c)*.22);font:600 calc(var(--c)*.5)/1 Fredoka,sans-serif;border:0;padding:0;font-variant-numeric:tabular-nums}
+.k.d3{font-size:calc(var(--c)*.36)}
+.k.n{background:var(--cell)}
+.k.o{color:var(--wk);font-weight:700;font-size:calc(var(--c)*.56);background:color-mix(in oklab,var(--cell) 45%,var(--paper))}
+.k.o.sq{place-items:start;padding:calc(var(--c)*.1);font-size:calc(var(--c)*.42)}
+.k.b{background:var(--paper);border:2px dashed var(--line)}
+.k.b.sel{border:3px solid var(--w);box-shadow:0 0 0 4px color-mix(in oklab,var(--w) 30%,transparent)}
+.k.f{background:var(--tile);color:var(--tileInk);border:0;box-shadow:inset 0 calc(var(--c)*-.08) 0 var(--tileEdge)}
+.k.f.sel{box-shadow:inset 0 calc(var(--c)*-.08) 0 var(--tileEdge),0 0 0 3px var(--w)}
+.k.n.ok{background:color-mix(in oklab,var(--w) 24%,var(--cell))}
+.k.f.ok{background:var(--wd);color:#fff;box-shadow:inset 0 calc(var(--c)*-.08) 0 color-mix(in oklab,var(--wd) 70%,#000)}
+.k.f.bad{background:var(--bad);color:#fff;box-shadow:inset 0 calc(var(--c)*-.08) 0 #9d1c1e}
+.k.lock{position:relative}
+.k.lock::after{content:"";position:absolute;top:12%;right:12%;width:14%;height:14%;border-radius:50%;background:currentColor;opacity:.55}
+.pop{animation:pop .28s ease-out}
+.shake{animation:shake .4s}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:none}}
+@keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.pop,.shake{animation:none}body{transition:none}}
+.side{background:var(--paper);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:0 8px 0 var(--drop)}
+.pips{display:flex;gap:6px;flex-wrap:wrap}
+.pips i{width:14px;height:14px;border-radius:50%;background:var(--cell);border:2px solid var(--line)}
+.pips i.d{background:var(--w);border-color:var(--wd)}
+.pips i.c{border:3px solid var(--ink);background:var(--paper)}
+@media(max-width:899px){.side{padding:16px;gap:12px}.tray{order:1}.tray.many{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,54px);grid-auto-columns:54px;overflow-x:auto;min-height:0;overscroll-behavior:contain}.tray.many .used{display:none}.ctl{order:2}.stats{order:3}.intro{order:4}.pips{order:5}}
+.side h2{margin:0;font:600 20px/1.1 Fredoka,sans-serif}
+.help{margin:0;color:var(--soft);font-size:15px}
+.tray{display:flex;flex-wrap:wrap;gap:10px;padding:14px;border-radius:18px;background:var(--cell);min-height:80px;align-content:flex-start}
+.tile{width:54px;height:54px;border-radius:14px;border:0;background:var(--tile);color:var(--tileInk);font:600 24px/1 Fredoka,sans-serif;box-shadow:inset 0 -5px 0 var(--tileEdge),0 2px 0 rgb(0 0 0/.12);font-variant-numeric:tabular-nums;transition:transform .1s}
+.tile:hover{transform:translateY(-2px)}
+.tile:active{transform:translateY(2px)}
+.tile.used{background:transparent;box-shadow:none;border:2px dashed var(--line);color:transparent;cursor:default;transform:none}
+.tile.d3{font-size:19px}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--paper);font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--wk)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.go{background:var(--wd);border-color:var(--wd);color:#fff}
+.stats{margin:0;color:var(--soft);font-size:14px;margin-top:auto}
+.sheet{position:fixed;inset:0;z-index:5;background:rgb(10 8 16/.55);display:grid;place-items:center;padding:16px}
+.sheet[hidden]{display:none}
+.card{background:var(--paper);border-radius:26px;padding:24px;width:min(100%,640px);max-height:88svh;overflow:auto;box-shadow:0 10px 0 rgb(0 0 0/.3)}
+.card h2{margin:0 0 4px;font:600 32px/1.05 Fredoka,sans-serif}
+.win{text-align:center;width:min(100%,400px)}
+.stars{display:flex;justify-content:center;gap:8px;margin:14px 0 6px}
+.stars svg{width:56px;height:56px;fill:var(--cell);stroke:var(--line);stroke-width:1.2}
+.stars svg.on{fill:var(--tile);stroke:var(--tileEdge)}
+.win .row{display:grid;gap:10px;margin-top:18px}
+.world{padding:16px 0;border-top:2px solid var(--cell)}
+.world:first-of-type{border-top:0}
+.wh{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.wh .badge{width:42px;height:42px;font-size:22px}
+.wh b{font:600 20px/1.1 Fredoka,sans-serif;flex:1}
+.wh span{color:var(--soft);font-size:14px;white-space:nowrap}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(min-width:520px){.lv{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.lv button{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--paper);font:600 20px/1 Fredoka,sans-serif;display:grid;place-items:center;gap:2px;padding:6px 0}
+.lv button.done{background:color-mix(in oklab,var(--c2) 22%,var(--paper));border-color:var(--c2)}
+.lv button.cur{border:3px solid var(--ink)}
+.lv button:disabled{opacity:.4;cursor:default}
+.lv small{font:12px/1 Nunito,sans-serif;letter-spacing:1px;color:var(--tileEdge);min-height:12px}
+.locked{margin:0;color:var(--soft);font-size:14px}
+.lv.big{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(min-width:520px){.lv.big{grid-template-columns:repeat(10,minmax(0,1fr))}.lv.big button{min-height:48px;font-size:17px}}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:14px 0 10px;border-radius:14px;background:var(--cell)}
+.tabs button{min-height:44px;border:0;border-radius:11px;background:transparent;font-weight:800}
+.tabs button.on{background:var(--paper);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.bar2{display:block;width:100%;height:10px;border-radius:5px;background:var(--cell);overflow:hidden}
+.bar2 b{display:block;height:100%;background:var(--w)}
+.pips .help{width:100%;font-size:14px;font-weight:700}
+.x{float:right;border:0;background:var(--cell);width:44px;height:44px;border-radius:12px;font-size:22px}
+</style>
+</head>
+<body>
+<div class="deco" id="deco" aria-hidden="true"></div>
+<div class="app">
+  <header class="bar">
+    <button class="badge" id="mapBtn" aria-label="All levels">+</button>
+    <h1 id="title">CrossMath<small>Addition</small></h1>
+    <div class="total" title="Stars earned"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg><span id="total">0</span></div>
+  </header>
+  <main class="main">
+    <section class="wrap" id="wrap" aria-label="Puzzle board"><div class="board" id="board"></div></section>
+    <aside class="side">
+      <div class="pips" id="pips" aria-label="Levels in this book"></div>
+      <div class="intro">
+        <h2>Fill the gaps</h2>
+        <p class="help" id="introHelp"></p>
+      </div>
+      <div class="tray" id="tray" aria-label="Number tray"></div>
+      <div class="ctl">
+        <button class="btn" id="hintBtn">Hint</button>
+        <button class="btn" id="undoBtn">Undo</button>
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+      <p class="stats" id="stats"></p>
+    </aside>
+  </main>
+</div>
+
+<div class="sheet" id="mapSheet" hidden role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+  <div class="card"><button class="x" id="mapClose" aria-label="Close">×</button><h2 id="mapTitle">Puzzle books</h2><div class="tabs" id="tabs" role="group" aria-label="Section"></div><p class="help" id="secHelp"></p><div id="worlds"></div></div>
+</div>
+<div class="sheet" id="winSheet" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="card win"><h2 id="winTitle">Solved!</h2><div class="stars" id="winStars"></div><p class="help" id="winMsg"></p>
+    <div class="row"><button class="btn go" id="nextBtn">Next puzzle</button><button class="btn" id="againBtn">Play again</button><button class="btn" id="levelsBtn">All levels</button></div></div>
+</div>
+
+<script>
+{
+const LE=[2,2,3,3,4,4,5,5,6,6,7,7],A4=['+','−','×','÷'];
+/* Learn: one operation per book, 12 puzzles, clear 8 to open the next. Challenge: 50 puzzles per book, clear 10 to open the next. */
+const WORLDS=[
+  {id:'0',sec:'learn',name:'Addition',sym:'+',ops:['+'],col:'#ff9f1c',n:12,eqT:LE,lo:10,hi:30,seed:1*7919+17},
+  {id:'1',sec:'learn',name:'Subtraction',sym:'−',ops:['−'],col:'#3d8bfd',n:12,eqT:LE,lo:10,hi:30,seed:2*7919+17,req:[0,8]},
+  {id:'2',sec:'learn',name:'Add and subtract',sym:'±',ops:['+','−'],col:'#12b5a6',n:12,eqT:LE,lo:20,hi:50,seed:3*7919+17,req:[1,8]},
+  {id:'3',sec:'learn',name:'Multiplication',sym:'×',ops:['×'],col:'#f25555',n:12,eqT:LE,flo:5,fhi:12,seed:4*7919+17,req:[2,8]},
+  {id:'4',sec:'learn',name:'Division',sym:'÷',ops:['÷'],col:'#8e5cf0',n:12,eqT:LE,flo:5,fhi:12,seed:5*7919+17,req:[3,8]},
+  {id:'5',sec:'learn',name:'All four',sym:'?',ops:A4,col:'#e6499a',n:12,eqT:LE,lo:30,hi:60,flo:6,fhi:12,seed:6*7919+17,req:[4,8]},
+  {id:'c0',sec:'challenge',name:'Very easy',sym:'1',ops:['+','−'],col:'#2bb3e6',n:50,eq:[3,4],lo:10,hi:20,r:[.30,.40],seed:900001},
+  {id:'c1',sec:'challenge',name:'Easy',sym:'2',ops:['+','−'],col:'#2a9d8f',n:50,eq:[4,5],lo:20,hi:40,r:[.38,.48],seed:910007},
+  {id:'c2',sec:'challenge',name:'Medium',sym:'3',ops:['+','−','×'],col:'#f3722c',n:50,eq:[5,6],lo:30,hi:60,flo:6,fhi:10,r:[.45,.55],seed:920011,req:[7,10]},
+  {id:'c3',sec:'challenge',name:'Hard',sym:'4',ops:A4,col:'#d62839',n:50,eq:[9,10],lo:60,hi:100,flo:10,fhi:12,r:[.55,.65],canvas:[15,13],seed:930013,req:[8,10]},
+  /* Very hard and Genius: longer across sums with brackets (and squares), decoy tiles in the tray, and a unique answer
+     that can need two sums worked out together, not just one sum at a time. */
+  {id:'c4',sec:'challenge',name:'Very hard',sym:'5',ops:A4,col:'#7b2cbf',n:50,eq:[11,12],lo:80,hi:120,flo:12,fhi:12,r:[.60,.70],canvas:[17,15],
+   kinds:[['T2',2],['B1',3],['B2',3]],mode:'unique',dec:[2,3],seed:940017,req:[9,10]},
+  {id:'c5',sec:'challenge',name:'Genius',sym:'★',ops:A4,col:'#2b2d42',n:50,eq:[13,15],lo:100,hi:150,flo:12,fhi:12,r:[.68,.78],canvas:[19,17],
+   kinds:[['T2',1],['B1',2],['B2',2],['S1',2],['S2',2],['S3',2]],mode:'unique',dec:[3,4],seed:950021,req:[10,10]}];
+const STAR='<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/>';
+const $=s=>document.querySelector(s);
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- puzzle generator ---------- */
+function cfg(w,i){const B=WORLDS[w],t=B.n>1?i/(B.n-1):0,rr=B.r||[.34,.6];
+  return{ops:B.ops,eqs:B.eqT?B.eqT[i]:Math.round(lerp(B.eq[0],B.eq[1],t)),N:Math.round(lerp(B.lo||0,B.hi||0,t)),F:Math.round(lerp(B.flo||0,B.fhi||0,t)),ratio:lerp(rr[0],rr[1],t),
+    kinds:B.kinds||null,mode:B.mode||'logic',decoys:B.dec?Math.round(lerp(B.dec[0],B.dec[1],t)):0,canvas:B.canvas||null,seed:B.seed+i*104729}}
+/* Sum shapes. 'n' is a number square, o1/o2 the operations; p lists where the numbers sit;
+   sq is which number carries the ², a square that no down sum may cross. */
+const KINDS={
+  T2:{t:['n','o1','n','=','n'],p:[0,2,4]},
+  B1:{t:['(','n','o1','n',')','o2','n','=','n'],p:[1,3,6,8]},
+  B2:{t:['n','o1','(','n','o2','n',')','=','n'],p:[0,3,5,8]},
+  S1:{t:['n','²','o1','n','=','n'],p:[0,3,5],sq:0},
+  S2:{t:['n','o1','n','²','=','n'],p:[0,2,5],sq:1},
+  S3:{t:['(','n','o1','n',')','²','=','n'],p:[1,3,7]}};
+const ap=(o,a,b)=>o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:(b!==0&&a%b===0?a/b:null);
+const isSq=v=>{const q=Math.round(Math.sqrt(v));return q*q===v};
+function evalEq(kind,ops,v){const o1=ops[0],o2=ops[1];let x;
+  switch(kind){
+    case'T2':return ap(o1,v[0],v[1])===v[2];
+    case'B1':x=ap(o1,v[0],v[1]);return x!==null&&ap(o2,x,v[2])===v[3];
+    case'B2':x=ap(o2,v[1],v[2]);return x!==null&&ap(o1,v[0],x)===v[3];
+    case'S1':return ap(o1,v[0]*v[0],v[1])===v[2];
+    case'S2':return ap(o1,v[0],v[1]*v[1])===v[2];
+    case'S3':x=ap(o1,v[0],v[1]);return x!==null&&x*x===v[2]}
+  return false}
+/* Picks numbers for a sum shape, optionally with number slot `slot` fixed to v (slot -1: free). */
+function sampler(R,T,idx,ops,cap){
+  const pick=a=>a[Math.floor(R()*a.length)],get=(op,s,v)=>idx[op][s].get(v)||null;
+  return(kind,slot,v)=>{
+    for(let tr=0;tr<8;tr++){
+      const o1=pick(ops),o2=kind==='B1'||kind==='B2'?pick(ops):null;let L,t1,t2;
+      if(kind==='B1'){
+        if(slot===0||slot===1){L=get(o1,slot,v);if(!L)continue;t1=pick(L);L=get(o2,0,t1[2]);if(!L)continue;t2=pick(L)}
+        else if(slot===2||slot===3){L=get(o2,slot-1,v);if(!L)continue;t2=pick(L);L=get(o1,2,t2[0]);if(!L)continue;t1=pick(L)}
+        else{if(!T[o1].length)continue;t1=pick(T[o1]);L=get(o2,0,t1[2]);if(!L)continue;t2=pick(L)}
+        return{ops:[o1,o2],vals:[t1[0],t1[1],t2[1],t2[2]]}}
+      if(kind==='B2'){
+        if(slot===1||slot===2){L=get(o2,slot-1,v);if(!L)continue;t2=pick(L);L=get(o1,1,t2[2]);if(!L)continue;t1=pick(L)}
+        else if(slot===0||slot===3){L=get(o1,slot===0?0:2,v);if(!L)continue;t1=pick(L);L=get(o2,2,t1[1]);if(!L)continue;t2=pick(L)}
+        else{if(!T[o1].length)continue;t1=pick(T[o1]);L=get(o2,2,t1[1]);if(!L)continue;t2=pick(L)}
+        return{ops:[o1,o2],vals:[t1[0],t2[0],t2[1],t1[2]]}}
+      if(kind==='S1'){
+        L=slot===0?get(o1,0,v*v):(slot<0?T[o1]:get(o1,slot,v)||[]).filter(t=>isSq(t[0]));
+        if(!L||!L.length)continue;const t=pick(L);return{ops:[o1],vals:[Math.round(Math.sqrt(t[0])),t[1],t[2]]}}
+      if(kind==='S2'){
+        L=slot===1?get(o1,1,v*v):(slot<0?T[o1]:get(o1,slot,v)||[]).filter(t=>isSq(t[1]));
+        if(!L||!L.length)continue;const t=pick(L);return{ops:[o1],vals:[t[0],Math.round(Math.sqrt(t[1])),t[2]]}}
+      if(kind==='S3'){
+        if(slot===2){if(!isSq(v))continue;L=get(o1,2,Math.round(Math.sqrt(v)))}
+        else L=(slot<0?T[o1]:get(o1,slot,v)||[]).filter(t=>t[2]*t[2]<=cap);
+        if(!L||!L.length)continue;const t=pick(L);return{ops:[o1],vals:[t[0],t[1],t[2]*t[2]]}}
+    }
+    return null}}
+/* Counts answers (stopping at 2) that use the tray's tiles, trying values smallest first.
+   Returns -1 when the search runs past `limit` steps, which counts as too hard to check. */
+function countSol(eqs,hid,V,EQ,tray,limit=3000){
+  const asg=new Map(),avail=new Map();for(const v of tray)avail.set(v,(avail.get(v)||0)+1);
+  const vals=[...avail.keys()].sort((a,b)=>a-b);
+  let nodes=0,sols=0,abort=false;
+  const known=k=>!hid.has(k)||asg.has(k),get=k=>hid.has(k)?asg.get(k):V.get(k);
+  const rec=()=>{
+    if(++nodes>limit){abort=true;return}
+    let best=null,bu=99;
+    for(const e of eqs){let u=0;for(const k of e.nums)if(!known(k))u++;if(u>0&&u<bu){best=e;bu=u}}
+    if(!best){sols++;return}
+    const k=best.nums.find(q=>!known(q));
+    for(const v of vals){if(!avail.get(v))continue;
+      asg.set(k,v);avail.set(v,avail.get(v)-1);
+      let ok=true;for(const id of EQ.get(k)){const e=eqs[id];if(e.nums.every(known)&&!evalEq(e.kind,e.ops,e.nums.map(get))){ok=false;break}}
+      if(ok)rec();
+      asg.delete(k);avail.set(v,avail.get(v)+1);
+      if(sols>=2||abort)return}};
+  rec();return abort?-1:sols}
+function rngOf(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function triples(op,N,F){const r=[];
+  if(op==='+')for(let a=1;a<N;a++)for(let b=1;a+b<=N;b++)r.push([a,b,a+b]);
+  if(op==='−')for(let a=2;a<=N;a++)for(let b=1;b<a;b++)r.push([a,b,a-b]);
+  if(op==='×')for(let a=2;a<=F;a++)for(let b=2;b<=F;b++)r.push([a,b,a*b]);
+  if(op==='÷')for(let b=2;b<=F;b++)for(let c=2;c<=F;c++)r.push([b*c,b,c]);
+  return r}
+function solvable(eqs,hidden){const unk=new Set(hidden);let go=true;
+  while(go&&unk.size){go=false;for(const e of eqs){const u=e.nums.filter(k=>unk.has(k));if(u.length===1){unk.delete(u[0]);go=true}}}
+  return unk.size===0}
+function generate(c){
+  const R=rngOf(c.seed),pick=a=>a[Math.floor(R()*a.length)];
+  const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const T={},idx={};
+  for(const op of c.ops){T[op]=triples(op,c.N,c.F);idx[op]=[new Map(),new Map(),new Map()];
+    for(const t of T[op])for(let s=0;s<3;s++){const m=idx[op][s];if(!m.has(t[s]))m.set(t[s],[]);m.get(t[s]).push(t)}}
+  const kinds=c.kinds||[['T2',1]],multi=kinds.length>1,wsum=kinds.reduce((a,k)=>a+k[1],0);
+  const wpick=()=>{let x=R()*wsum;for(const k of kinds){x-=k[1];if(x<0)return k[0]}return kinds[kinds.length-1][0]};
+  const sample=sampler(R,T,idx,c.ops,Math.max(c.N,c.F*c.F));
+  let target=c.eqs;
+  for(let att=0;att<600;att++){
+    if(att&&att%150===0&&target>2)target--;
+    const rows=c.canvas?c.canvas[0]:target<=3?7:target<=5?9:target<=7?11:13,cols=c.canvas?c.canvas[1]:target<=3?7:target<=7?9:11;
+    const g=new Map(),eqs=[],nox=new Set();
+    const empty=(r,k)=>!g.has(r*100+k),inb=(r,k)=>r>=0&&k>=0&&r<rows&&k<cols;
+    const fits=(r0,k0,d,ci,L)=>{const dr=d,dk=1-d;
+      if(!empty(r0-dr,k0-dk)||!empty(r0+L*dr,k0+L*dk)||!empty(r0-2*dr,k0-2*dk)||!empty(r0+(L+1)*dr,k0+(L+1)*dk))return false;
+      for(let i=0;i<L;i++){const r=r0+dr*i,k=k0+dk*i;if(!inb(r,k))return false;if(i===ci)continue;
+        if(!empty(r,k)||!empty(r+dk,k+dr)||!empty(r-dk,k-dr))return false;
+        for(const s of[2,-2]){const y=g.get((r+dk*s)*100+k+dr*s);if(y&&y.eq.some(id=>eqs[id].d!==d))return false}}
+      return true};
+    const put=(r0,k0,d,kind,ops,vals)=>{const K=KINDS[kind],id=eqs.length,cells=[],dr=d,dk=1-d;let ni=0;
+      for(let i=0;i<K.t.length;i++){const tok=K.t[i],r=r0+dr*i,k=k0+dk*i,key=r*100+k;let x=g.get(key);
+        const num=tok==='n',v=num?vals[ni++]:tok==='o1'?ops[0]:tok==='o2'?ops[1]:tok;
+        if(!x){x={key,r,k,t:num?'n':'o',v,eq:[]};g.set(key,x)}
+        x.eq.push(id);cells.push(key)}
+      if(K.sq!=null)nox.add(cells[K.p[K.sq]]);
+      eqs.push({id,d,kind,ops,cells,nums:K.p.map(i=>cells[i])})};
+    /* Brackets and squares only run across; every down sum is a op b = c.
+       A squared number never crosses a down sum, since its ² would read as part of both. */
+    const d0=R()<.5?0:1,kind0=multi&&d0===0?wpick():'T2';
+    if(kind0==='T2'){const op0=pick(c.ops);put(Math.floor(rows/2)-(d0?2:0),Math.floor(cols/2)-(d0?0:2),d0,'T2',[op0],pick(T[op0]))}
+    else{const L=KINDS[kind0].t.length;let s0=null;for(let tr=0;tr<20&&!s0;tr++)s0=sample(kind0,-1,0);if(!s0)continue;
+      put(Math.floor(rows/2),Math.floor(cols/2)-(L>>1),0,kind0,s0.ops,s0.vals)}
+    let stuck=false;
+    while(eqs.length<target){
+      const cands=shuf([...g.values()].filter(x=>x.t==='n'&&x.eq.length===1&&!nox.has(x.key)));let ok=false;
+      for(const x of cands){const d=1-eqs[x.eq[0]].d,kind=multi&&d===0?wpick():'T2';
+        if(kind==='T2'){
+          for(const slot of shuf([0,1,2])){const r0=x.r-(d?slot*2:0),k0=x.k-(d?0:slot*2);
+            if(!fits(r0,k0,d,slot*2,5))continue;
+            const opts=[];for(const op of c.ops)for(const t of T[op])if(t[slot]===x.v)opts.push([op,t]);
+            if(!opts.length)continue;
+            const op=pick([...new Set(opts.map(o=>o[0]))]);
+            put(r0,k0,d,'T2',[op],pick(opts.filter(o=>o[0]===op))[1]);ok=true;break}
+        }else{
+          const K=KINDS[kind],L=K.t.length;
+          for(const slot of shuf(K.p.map((_,i)=>i))){if(slot===K.sq)continue;const off=K.p[slot],r0=x.r-(d?off:0),k0=x.k-(d?0:off);
+            if(!fits(r0,k0,d,off,L))continue;
+            const sm=sample(kind,slot,x.v);if(!sm)continue;
+            put(r0,k0,d,kind,sm.ops,sm.vals);ok=true;break}
+        }
+        if(ok)break}
+      if(!ok){stuck=true;break}}
+    if(stuck)continue;
+    let r1=99,r2=0,k1=99,k2=0;for(const x of g.values()){r1=Math.min(r1,x.r);r2=Math.max(r2,x.r);k1=Math.min(k1,x.k);k2=Math.max(k2,x.k)}
+    const cells=[...g.values()].map(x=>({...x,r:x.r-r1,k:x.k-k1}));
+    const V=new Map(cells.filter(x=>x.t==='n').map(x=>[x.key,x.v])),EQ=new Map(cells.map(x=>[x.key,x.eq]));
+    const nums=cells.filter(x=>x.t==='n'),want=Math.max(2,Math.round(nums.length*c.ratio)),hidden=new Set();
+    for(const x of shuf(nums.slice())){if(hidden.size>=want)break;hidden.add(x.key);
+      const ok=c.mode==='unique'?countSol(eqs,hidden,V,EQ,[...hidden].map(k=>V.get(k)))===1:solvable(eqs,hidden);
+      if(!ok)hidden.delete(x.key)}
+    if(hidden.size<2)continue;
+    const decoys=[];
+    if(c.decoys){const hv=[...hidden].map(k=>V.get(k));
+      for(let a=0;a<c.decoys*12&&decoys.length<c.decoys;a++){const v=pick(hv)+pick([-3,-2,-1,1,2,3]);if(v<1||decoys.includes(v))continue;
+        if(countSol(eqs,hidden,V,EQ,hv.concat(decoys,[v]))===1)decoys.push(v)}}
+    return{rows:r2-r1+1,cols:k2-k1+1,cells,eqs,hidden:[...hidden],decoys}}
+  throw new Error('Could not build puzzle')}
+
+/* ---------- progress ---------- */
+const KEY='crossmath-v1';let prog={};
+try{prog=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){prog={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}};
+const starsOf=(w,i)=>prog[WORLDS[w].id+'-'+i]||0;
+const cleared=w=>{let n=0;for(let j=0;j<WORLDS[w].n;j++)if(starsOf(w,j))n++;return n};
+const bookOpen=w=>!!WORLDS[w]&&(!WORLDS[w].req||cleared(WORLDS[w].req[0])>=WORLDS[w].req[1]);
+const unlocked=(w,i)=>!!WORLDS[w]&&i>=0&&i<WORLDS[w].n&&(starsOf(w,i)>0||(i===0?bookOpen(w):starsOf(w,i-1)>0));
+const openIn=w=>{for(let i=0;i<WORLDS[w].n;i++)if(unlocked(w,i)&&!starsOf(w,i))return i;return null};
+let lastBook=0;try{lastBook=+localStorage.getItem('crossmath-last-book')||0}catch(e){}
+function firstOpen(){if(WORLDS[lastBook]&&openIn(lastBook)!=null)return[lastBook,openIn(lastBook)];for(let w=0;w<WORLDS.length;w++){const i=openIn(w);if(i!=null)return[w,i]}return[0,0]}
+let mapSec=null;
+
+/* ---------- game state ---------- */
+let W=0,L=0,P=null,tiles=[],placed=new Map(),locked=new Set(),sel=null,hist=[],mistakes=0,hints=0,done=false,fx={pop:null,shake:new Set()},buf='',bufT=0;
+const board=$('#board');
+
+function load(w,i){
+  W=w;L=i;P=generate(cfg(w,i));lastBook=w;try{localStorage.setItem('crossmath-last-book',w)}catch(e){}
+  P.by=new Map(P.cells.map(x=>[x.key,x]));P.at=new Map(P.cells.map(x=>[x.r*100+x.k,x]));P.hid=new Set(P.hidden);
+  P.order=P.cells.filter(x=>P.hid.has(x.key)).sort((a,b)=>a.r-b.r||a.k-b.k).map(x=>x.key);
+  tiles=P.hidden.map(k=>P.by.get(k).v).concat(P.decoys||[]).map(v=>({v,at:null})).sort((a,b)=>a.v-b.v);
+  placed=new Map();locked=new Set();hist=[];mistakes=0;hints=0;done=false;sel=P.order[0];
+  document.documentElement.style.setProperty('--w',WORLDS[w].col);
+  deco();fit();render()}
+
+const val=k=>P.hid.has(k)?(placed.has(k)?tiles[placed.get(k)].v:null):P.by.get(k).v;
+function status(e){const v=e.nums.map(val);if(v.some(x=>x==null))return'';return evalEq(e.kind,e.ops,v)?'ok':'bad'}
+function setPlaced(k,ti){
+  const old=placed.get(k);if(old!=null){tiles[old].at=null;placed.delete(k)}
+  if(ti!=null){if(tiles[ti].at!=null)placed.delete(tiles[ti].at);tiles[ti].at=k;placed.set(k,ti)}}
+const pushHist=()=>{hist.push([...placed]);if(hist.length>200)hist.shift()};
+const wrongOrEmpty=k=>!placed.has(k)||tiles[placed.get(k)].v!==P.by.get(k).v;
+const nextEmpty=from=>{const o=P.order,s=Math.max(0,o.indexOf(from));for(let j=1;j<=o.length;j++){const k=o[(s+j)%o.length];if(!placed.has(k)&&!locked.has(k))return k}return null};
+
+function place(ti){
+  if(done||tiles[ti].at!=null)return;
+  if(sel==null||locked.has(sel))sel=nextEmpty(P.order[P.order.length-1]);
+  if(sel==null)return;
+  pushHist();const k=sel;setPlaced(k,ti);fx.pop=k;
+  let wrong=false;for(const id of P.by.get(k).eq)if(status(P.eqs[id])==='bad'){wrong=true;fx.shake.add(id)}
+  if(wrong)mistakes++; /* one tile is one mistake, even when it breaks two sums */
+  sel=nextEmpty(k)??k;afterMove()}
+function tapCell(k){
+  if(done||locked.has(k))return;
+  if(placed.has(k)){pushHist();setPlaced(k,null)}
+  sel=k;render()}
+function hint(){
+  if(done)return;
+  const k=(sel!=null&&!locked.has(sel)&&wrongOrEmpty(sel))?sel:P.order.find(k=>!locked.has(k)&&wrongOrEmpty(k));
+  if(k==null)return;const need=P.by.get(k).v;
+  let ti=tiles.findIndex(t=>t.v===need&&t.at==null);
+  if(ti<0)ti=tiles.findIndex(t=>t.v===need&&t.at!=null&&!locked.has(t.at)&&P.by.get(t.at).v!==need);
+  if(ti<0)return;
+  setPlaced(k,ti);locked.add(k);hints++;hist=[];fx.pop=k;sel=nextEmpty(k);afterMove()}
+function undo(){
+  if(done||!hist.length)return;const prev=new Map(hist.pop());
+  const was=placed;for(const t of tiles)t.at=null;placed=new Map();
+  for(const[k,ti]of prev){placed.set(k,ti);tiles[ti].at=k}
+  const changed=P.order.find(k=>was.get(k)!==placed.get(k));if(changed!=null)sel=changed;
+  render()}
+function reset(){
+  if(done)return;pushHist();
+  for(const k of [...placed.keys()])if(!locked.has(k))setPlaced(k,null);
+  sel=nextEmpty(P.order[P.order.length-1]);render()}
+function afterMove(){
+  render();
+  if(P.order.every(k=>placed.has(k))&&P.eqs.every(e=>status(e)==='ok')){
+    done=true;const before=WORLDS.map((_,b)=>bookOpen(b));
+    const s=mistakes+hints===0?3:mistakes+hints<=2?2:1;prog[WORLDS[W].id+'-'+L]=Math.max(starsOf(W,L),s);save();
+    const ob=WORLDS.findIndex((_,b)=>!before[b]&&bookOpen(b)),opened=ob<0?null:WORLDS[ob].name;
+    sel=null;render();setTimeout(()=>showWin(s,opened),450)}}
+
+/* ---------- rendering ---------- */
+function render(){
+  const st=P.eqs.map(status),cls=new Map();
+  P.eqs.forEach((e,id)=>{if(st[id])for(const k of e.nums){if(cls.get(k)!=='bad')cls.set(k,st[id])}});
+  board.style.setProperty('--cols',P.cols);
+  let h='';
+  for(let r=0;r<P.rows;r++)for(let c=0;c<P.cols;c++){
+    const x=P.at.get(r*100+c);
+    if(!x){h+='<div></div>';continue}
+    if(x.t==='o'){h+=x.v==='²'?`<div class="k o sq" aria-label="squared">2</div>`:`<div class="k o">${x.v}</div>`;continue}
+    const v=val(x.key),d3=v!=null&&v>=100?' d3':'',s=cls.get(x.key)||'';
+    if(!P.hid.has(x.key)){h+=`<div class="k n${d3} ${s}">${v}</div>`;continue}
+    const shake=x.eq.some(id=>fx.shake.has(id))&&s==='bad'?' shake':'';
+    h+=`<button class="k b${v!=null?' f':''}${d3} ${s}${sel===x.key?' sel':''}${locked.has(x.key)?' lock':''}${fx.pop===x.key?' pop':''}${shake}" data-k="${x.key}" aria-label="${v!=null?'Square holding '+v:'Empty square'}, row ${r+1} column ${c+1}">${v??''}</button>`}
+  board.innerHTML=h;fx.pop=null;fx.shake.clear();
+  const sb=board.querySelector('.sel');if(sb)sb.scrollIntoView({block:'nearest',inline:'nearest'});
+  $('#tray').innerHTML=tiles.map((t,i)=>`<button class="tile${t.at!=null?' used':''}${t.v>=100?' d3':''}" data-t="${i}" ${t.at!=null?'disabled aria-hidden="true"':''}>${t.v}</button>`).join('');
+  const Wd=WORLDS[W];
+  $('#title').innerHTML=`${Wd.name}<small>${Wd.sec==='learn'?'Learn':'Challenge'} · Puzzle ${L+1} of ${Wd.n}</small>`;
+  $('#mapBtn').textContent=Wd.sym;
+  $('#introHelp').textContent='Every sum must work across and down. Tap an empty square, then a number tile. Tap a placed tile to take it back.'+(Wd.kinds?' Work out brackets first'+(Wd.kinds.some(k=>k[0][0]==='S')?', and ² means times itself':'')+'. A few tiles are spares that fit nowhere.':'');
+  $('#pips').innerHTML=Wd.n<=12?Array.from({length:Wd.n},(_,i)=>`<i class="${starsOf(W,i)?'d':''}${i===L?' c':''}" title="Puzzle ${i+1}"></i>`).join(''):`<span class="help">${cleared(W)} of ${Wd.n} solved</span><b class="bar2"><b style="width:${Math.max(3,cleared(W)/Wd.n*100)}%"></b></b>`;
+  $('#total').textContent=Object.values(prog).reduce((a,b)=>a+b,0);
+  const left=P.order.filter(k=>!placed.has(k)).length;
+  $('#stats').textContent=`${left} square${left===1?'':'s'} left · ${mistakes} mistake${mistakes===1?'':'s'} · ${hints} hint${hints===1?'':'s'}`;
+  $('#undoBtn').disabled=done||!hist.length;$('#hintBtn').disabled=done;$('#resetBtn').disabled=done||![...placed.keys()].some(k=>!locked.has(k))}
+function fit(){
+  if(!P)return;const wrap=$('#wrap'),pad=parseFloat(getComputedStyle(wrap).paddingLeft)*2;
+  const wide=innerWidth>=900,many=tiles.length>15;$('#tray').classList.toggle('many',many);
+  const rowsT=wide?0:many?2:Math.ceil(tiles.length/Math.max(1,Math.floor((innerWidth-64)/64)));
+  const ah=wide?innerHeight-250:Math.max(200,innerHeight-250-rowsT*64),aw=wrap.clientWidth-pad;
+  board.style.setProperty('--c',Math.max(30,Math.min(64,Math.floor(Math.min(aw/P.cols,ah/P.rows)/1.1)))+'px');
+  wrap.style.maxHeight=(ah+pad+4)+'px'}
+function deco(){
+  const R=rngOf(W*31+5),syms=WORLDS[W].ops.concat('=');let h='';
+  for(let j=0;j<16;j++)h+=`<span style="left:${(R()*100).toFixed(1)}%;top:${(R()*100).toFixed(1)}%;font-size:${Math.round(60+R()*150)}px;transform:translate(-50%,-50%) rotate(${Math.round(R()*50-25)}deg)">${syms[j%syms.length]}</span>`;
+  $('#deco').innerHTML=h}
+function showWin(s,opened){
+  $('#winTitle').textContent=`Puzzle ${L+1} solved!`;
+  $('#winStars').innerHTML=[1,2,3].map(n=>`<svg viewBox="0 0 24 24" class="${n<=s?'on':''}">${STAR}</svg>`).join('');
+  const nx=nextLevel();
+  let msg=mistakes+hints===0?'Perfect: no mistakes and no hints.':`${mistakes} mistake${mistakes===1?'':'s'}, ${hints} hint${hints===1?'':'s'}. Solve it clean for 3 stars.`;
+  if(opened)msg+=` ${opened} is now open!`;
+  if(!nx)msg+=' You have reached the end of this section.';
+  $('#winMsg').textContent=msg;$('#nextBtn').hidden=!nx;
+  $('#winSheet').hidden=false;(nx?$('#nextBtn'):$('#againBtn')).focus()}
+function nextLevel(){if(L+1<WORLDS[W].n)return[W,L+1];const n=W+1;if(WORLDS[n]&&WORLDS[n].sec===WORLDS[W].sec&&unlocked(n,0))return[n,openIn(n)??0];return null}
+function showMap(){
+  const sec=mapSec||WORLDS[W].sec;
+  $('#tabs').innerHTML=[['learn','Learn'],['challenge','Challenge']].map(([k,t])=>`<button data-sec="${k}" class="${k===sec?'on':''}" aria-pressed="${k===sec}">${t}</button>`).join('');
+  $('#secHelp').textContent=sec==='learn'?'One operation at a time, 12 puzzles a book. Clear 8 to open the next book.':'50 puzzles a book, mixing operations. Very hard adds brackets and Genius adds squares, both with spare tiles that fit nowhere. Very easy and Easy are open; clear 10 in a book to open the next level.';
+  $('#worlds').innerHTML=WORLDS.map((wd,w)=>{if(wd.sec!==sec)return'';
+    const open=bookOpen(w),stars=Array.from({length:wd.n},(_,i)=>starsOf(w,i)).reduce((a,b)=>a+b,0);
+    const lv=Array.from({length:wd.n},(_,i)=>{const s=starsOf(w,i);
+      return`<button data-w="${w}" data-i="${i}" class="${s?'done':''}${w===W&&i===L?' cur':''}" ${unlocked(w,i)?'':'disabled'} aria-label="${wd.name} puzzle ${i+1}${s?', '+s+' stars':''}">${i+1}<small>${'★'.repeat(s)}</small></button>`}).join('');
+    return`<section class="world" style="--c2:${wd.col}"><div class="wh"><div class="badge" style="background:${wd.col}">${wd.sym}</div><b>${wd.name}</b><span>${cleared(w)} of ${wd.n} · ${stars} of ${wd.n*3} ★</span></div>${open?`<div class="lv${wd.n>12?' big':''}">${lv}</div>`:`<p class="locked">Clear ${wd.req[1]} puzzles in ${WORLDS[wd.req[0]].name} to open this book.</p>`}</section>`}).join('');
+  $('#mapSheet').hidden=false;$('#mapClose').focus()}
+
+/* ---------- events ---------- */
+board.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)tapCell(+b.dataset.k)});
+$('#tray').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)place(+b.dataset.t)});
+$('#hintBtn').onclick=hint;$('#undoBtn').onclick=undo;$('#resetBtn').onclick=reset;
+$('#mapBtn').onclick=()=>{mapSec=null;showMap()};$('#mapClose').onclick=()=>{$('#mapSheet').hidden=true};
+$('#mapSheet').addEventListener('click',e=>{if(e.target.id==='mapSheet')$('#mapSheet').hidden=true;const t=e.target.closest('[data-sec]');if(t){mapSec=t.dataset.sec;showMap();return}const b=e.target.closest('[data-w]');if(b){$('#mapSheet').hidden=true;load(+b.dataset.w,+b.dataset.i)}});
+$('#nextBtn').onclick=()=>{const nx=nextLevel();$('#winSheet').hidden=true;if(nx)load(...nx)};
+$('#againBtn').onclick=()=>{$('#winSheet').hidden=true;load(W,L)};
+$('#levelsBtn').onclick=()=>{$('#winSheet').hidden=true;showMap()};
+addEventListener('resize',fit);
+function typeDigit(d){
+  clearTimeout(bufT);buf+=d;
+  let c=tiles.map((t,i)=>[t,i]).filter(([t])=>t.at==null&&String(t.v).startsWith(buf));
+  if(!c.length){buf=d;c=tiles.map((t,i)=>[t,i]).filter(([t])=>t.at==null&&String(t.v).startsWith(buf))}
+  if(!c.length){buf='';return}
+  const exact=c.find(([t])=>String(t.v)===buf);
+  if(exact&&c.length===c.filter(([t])=>t.v===exact[0].v).length){buf='';place(exact[1]);return}
+  bufT=setTimeout(()=>{if(exact)place(exact[1]);buf=''},700)}
+document.addEventListener('keydown',e=>{
+  if(!$('#mapSheet').hidden||!$('#winSheet').hidden){if(e.key==='Escape'){$('#mapSheet').hidden=true}return}
+  if(e.metaKey||e.ctrlKey){if(e.key==='z'){e.preventDefault();undo()}return}
+  if(/^[0-9]$/.test(e.key)){typeDigit(e.key);return}
+  if(e.key==='Backspace'||e.key==='Delete'){if(sel!=null&&placed.has(sel)&&!locked.has(sel)){pushHist();setPlaced(sel,null);render()}return}
+  const o=P.order,i=o.indexOf(sel);
+  if(e.key==='ArrowRight'||e.key==='ArrowDown'){e.preventDefault();sel=o[(i+1)%o.length];render()}
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();sel=o[(i-1+o.length)%o.length];render()}
+  if(e.key==='h')hint()});
+
+window.CrossMath={generate,cfg,WORLDS,solvable,countSol,evalEq};
+const start=d=>{const[w,i]=d&&d.w!=null&&unlocked(d.w,d.i)?[d.w,d.i]:firstOpen();load(w,i)};
+window.claude?.hot?.snapshot?.(()=>({w:W,i:L}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
